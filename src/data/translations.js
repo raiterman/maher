@@ -8,7 +8,7 @@ export const LANGUAGES = [
 export const TRANSLATIONS = {
   ar: {
     language: 'اللغة',
-    pageTitle: 'ماهر زين — الموقع الرسمي',
+    pageTitle: 'ماهر زين',
     nav: {
       bio: 'السيرة الذاتية',
       events: 'الحفلات',
@@ -102,7 +102,8 @@ export const TRANSLATIONS = {
     },
     contact: {
       heading: 'التواصل',
-      formHeading: 'راسلنا',
+      formHeading: 'راسل Awakening Music',
+      giftNote: 'هذا الموقع هدية مستقلة إلى ماهر زين، وليس موقعه الرسمي.',
       nameLabel: 'الاسم الكامل',
       subjectLabel: 'الموضوع',
       messageLabel: 'رسالتك',
@@ -114,7 +115,7 @@ export const TRANSLATIONS = {
 
   tr: {
     language: 'Dil',
-    pageTitle: 'Maher Zain — Resmi Web Sitesi',
+    pageTitle: 'Maher Zain',
     nav: {
       bio: 'Biyografi',
       events: 'Etkinlikler',
@@ -208,7 +209,8 @@ export const TRANSLATIONS = {
     },
     contact: {
       heading: 'İletişim',
-      formHeading: 'Bize yazın',
+      formHeading: 'Awakening Music’e yazın',
+      giftNote: 'Bu site Maher Zain’e bağımsız bir hediyedir, resmi sitesi değildir.',
       nameLabel: 'Ad Soyad',
       subjectLabel: 'Konu',
       messageLabel: 'Mesajınız',
@@ -220,7 +222,7 @@ export const TRANSLATIONS = {
 
   en: {
     language: 'Language',
-    pageTitle: 'Maher Zain — Official Website',
+    pageTitle: 'Maher Zain',
     nav: {
       bio: 'Biography',
       events: 'Events',
@@ -314,7 +316,8 @@ export const TRANSLATIONS = {
     },
     contact: {
       heading: 'Contact',
-      formHeading: 'Write to us',
+      formHeading: 'Write to Awakening Music',
+      giftNote: 'This site is an independent gift to Maher Zain, not his official website.',
       nameLabel: 'Full Name',
       subjectLabel: 'Subject',
       messageLabel: 'Your Message',
@@ -326,7 +329,7 @@ export const TRANSLATIONS = {
 
   de: {
     language: 'Sprache',
-    pageTitle: 'Maher Zain — Offizielle Website',
+    pageTitle: 'Maher Zain',
     nav: {
       bio: 'Biografie',
       events: 'Konzerte',
@@ -420,7 +423,8 @@ export const TRANSLATIONS = {
     },
     contact: {
       heading: 'Kontakt',
-      formHeading: 'Schreib uns',
+      formHeading: 'Schreib an Awakening Music',
+      giftNote: 'Diese Seite ist ein unabhängiges Geschenk an Maher Zain, nicht seine offizielle Website.',
       nameLabel: 'Vollständiger Name',
       subjectLabel: 'Betreff',
       messageLabel: 'Nachricht',

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CONTACT_INFO } from '../data/maherZainData';
+import { CONTACT_INFO, MAKER } from '../data/maherZainData';
 import { Kashida } from './Calligraphy';
 import { sign } from '../signature';
 
@@ -181,7 +181,18 @@ export default function ContactView({ t, isRtl }) {
           </form>
         </div>
       </div>
-      <p ref={signatureRef} className="signature" lang="en" dir="ltr" />
+      <footer className="maker">
+        <p>{t.contact.giftNote}</p>
+        <p dir="ltr">
+          <span ref={signatureRef} lang="en" />
+          <a href={MAKER.instagram} target="_blank" rel="noopener noreferrer">
+            Instagram {MAKER.handle}
+          </a>
+          <a href={MAKER.linkedin} target="_blank" rel="noopener noreferrer">
+            LinkedIn
+          </a>
+        </p>
+      </footer>
     </div>
   );
 }

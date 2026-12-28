@@ -196,3 +196,10 @@ export const CONTACT_INFO = {
     tiktok: 'https://www.tiktok.com/@maherzainofficial',
   },
 };
+
+// How the maker of this site can be reached
+export const MAKER = {
+  handle: '@ali.yabuz',
+  instagram: 'https://www.instagram.com/ali.yabuz/',
+  linkedin: 'https://www.linkedin.com/in/ali-yabuz/',
+};

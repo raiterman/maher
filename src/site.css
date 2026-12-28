@@ -1049,10 +1049,22 @@ html[lang="ar"] .home-row p {
 }
 
 /* Contact */
-.signature {
+.maker {
   padding-top: 36px;
   text-align: center;
   font-size: 14px;
+}
+
+.maker [dir="ltr"] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 20px;
+}
+
+.maker a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .contact-columns {

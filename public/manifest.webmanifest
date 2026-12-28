@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Maher Zain — Official",
+  "name": "Maher Zain",
   "short_name": "Maher Zain",
-  "description": "الموقع الرسمي للفنان ماهر زين: السيرة الذاتية، جدول الحفلات، الموسيقى، الوسائط والتواصل.",
+  "description": "هدية مستقلة إلى ماهر زين من تصميم علي يابوز. ليس الموقع الرسمي.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
