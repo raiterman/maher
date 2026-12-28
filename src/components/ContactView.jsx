@@ -1,126 +1,56 @@
-import { useMemo, useState } from 'react';
-import { CONTACT_INFO, FALLBACK_TRACKS } from '../data/maherZainData';
+import { useEffect, useRef, useState } from 'react';
+import { CONTACT_INFO } from '../data/maherZainData';
+import { Kashida } from './Calligraphy';
+import { sign } from '../signature';
 
-export default function ContactView({ tracks, t, isRtl }) {
+export default function ContactView({ t, isRtl }) {
   const [form, setForm] = useState({
     name: '',
-    email: '',
     subject: '',
     message: '',
   });
   const [status, setStatus] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
+  const signatureRef = useRef(null);
 
-  const catalogCovers = useMemo(() => {
-    const source = tracks?.length ? tracks : FALLBACK_TRACKS;
-    const unique = [];
-    const seen = new Set();
-    for (const item of source) {
-      if (item.artwork && !seen.has(item.artwork)) {
-        seen.add(item.artwork);
-        unique.push(item);
-      }
-      if (unique.length >= 24) break;
-    }
-    while (unique.length < 24 && source.length > 0) {
-      unique.push(source[unique.length % source.length]);
-    }
-    return unique.slice(0, 24);
-  }, [tracks]);
+  useEffect(() => sign(signatureRef.current), []);
 
+  // No mail server behind the site: hand the finished message to the visitor's own mail app.
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
+    if (!form.name.trim() || !form.message.trim()) {
       setStatus({ type: 'error', text: t.contact.errorText });
       return;
     }
-
-    setSubmitting(true);
-    setStatus(null);
-    setTimeout(() => {
-      setSubmitting(false);
-      setStatus({
-        type: 'success',
-        text: t.contact.successText,
-      });
-      setForm({ name: '', email: '', subject: '', message: '' });
-    }, 450);
+    const subject = encodeURIComponent(form.subject.trim() || `Maher Zain: ${form.name.trim()}`);
+    const body = encodeURIComponent(`${form.message.trim()}\n\n${form.name.trim()}`);
+    window.location.href = `mailto:${CONTACT_INFO.email}?subject=${subject}&body=${body}`;
+    setStatus({ type: 'success', text: t.contact.successText });
   };
 
   return (
-    <div
-      className="contact-view"
-      role="region"
-      aria-label={t.contact.heading}
-      dir={isRtl ? 'rtl' : 'ltr'}
-    >
-      <div className="contact-bg-gallery" aria-hidden="true">
-        <div className="contact-catalog-grid">
-          {catalogCovers.map((cover, idx) => (
-            <div
-              key={`${cover.id}-${idx}`}
-              className="contact-catalog-card"
-            >
-              <img
-                src={cover.tinyArtwork || cover.artwork}
-                alt=""
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
-          ))}
-        </div>
-      </div>
+    <div className="page page--contact" role="region" aria-label={t.contact.heading} dir={isRtl ? 'rtl' : 'ltr'}>
+      <Kashida name="contact" />
 
-      <div className="contact-split-container contact-split-container--cardless">
-        {/* Left / Start Column — Direct editorial contact details, zero card box */}
-        <div className="contact-details-bare">
-          <h1>{t.contact.heading}</h1>
+      <div className="contact-columns">
+        <div className="contact-info">
+          <h1 className="page-title">{t.contact.heading}</h1>
 
-          <div className="contact-bare-list">
-            <div className="contact-bare-row">
-              <span className="contact-bare-label">{t.contact.managerLabel}</span>
-              <p className="contact-primary-value" style={{ fontWeight: 500 }}>
-                {CONTACT_INFO.manager}
-              </p>
-            </div>
+          <address>
+            {CONTACT_INFO.addressLines.map((line) => (
+              <bdi key={line}>{line}</bdi>
+            ))}
+          </address>
 
-            <div className="contact-bare-row">
-              <span className="contact-bare-label">{t.contact.addressLabel}</span>
-              <p>
-                {t.contact.addressLines.map((line, i) => (
-                  <span key={line}>
-                    {line}
-                    {i < t.contact.addressLines.length - 1 && <br />}
-                  </span>
-                ))}
-              </p>
-            </div>
-
-            <div className="contact-bare-row">
-              <span className="contact-bare-label">{t.contact.emailLabel}</span>
-              <div className="contact-bare-links" dir="ltr">
-                {CONTACT_INFO.emails.map((email) => (
-                  <a key={email} href={`mailto:${email}`}>
-                    {email}
-                  </a>
-                ))}
-              </div>
-            </div>
-
-            <div className="contact-bare-row">
-              <span className="contact-bare-label">{t.contact.phoneLabel}</span>
-              <div className="contact-bare-links" dir="ltr">
-                {CONTACT_INFO.phones.map((phone) => (
-                  <a key={phone} href={`tel:${phone.replace(/[^+\d]/g, '')}`}>
-                    {phone}
-                  </a>
-                ))}
-              </div>
-            </div>
+          <div className="contact-links">
+            <a href={`mailto:${CONTACT_INFO.email}`}>
+              <bdi>{CONTACT_INFO.email}</bdi>
+            </a>
+            <a href={`tel:${CONTACT_INFO.phone.replace(/[^+\d]/g, '')}`}>
+              <bdi dir="ltr">{CONTACT_INFO.phone}</bdi>
+            </a>
           </div>
 
-          <ul className="social-media-links" aria-label="Social Media">
+          <ul className="socials" aria-label="Social Media">
             <li>
               <a
                 href={CONTACT_INFO.socials.instagram}
@@ -186,22 +116,25 @@ export default function ContactView({ tracks, t, isRtl }) {
             </li>
           </ul>
 
-          <ul className="brand-logos" aria-label="Label" dir="ltr">
-            <li><span className="brand-wordmark">AWAKENING</span></li>
-            <li><span className="brand-wordmark brand-wordmark--light">DEVENTI</span></li>
-            <li><span className="brand-wordmark">AWK LIVE</span></li>
-            <li><span className="brand-wordmark brand-wordmark--light">MZ MUSIC</span></li>
-          </ul>
+          <div className="vendors">
+            <a href="https://www.awakening.org" target="_blank" rel="noopener noreferrer">
+              Awakening Music
+            </a>
+            <a href="https://deventi.com" target="_blank" rel="noopener noreferrer">
+              Deventi Group
+            </a>
+            <a href="https://music.apple.com/artist/maher-zain/335438840" target="_blank" rel="noopener noreferrer">
+              Apple Music
+            </a>
+          </div>
         </div>
 
-        {/* Right / End Column — Minimalist cardless hairline form */}
-        <div id="contact-form-wrapper" className="contact-form-bare">
-          <h2 className="section-title">{t.contact.formHeading}</h2>
-
-          <form id="contact-form" className="cf-bare" autoComplete="off" onSubmit={handleSubmit}>
-            <div className="cf-field">
+        <div className="contact-write">
+          <h2>{t.contact.formHeading}</h2>
+          <form autoComplete="off" onSubmit={handleSubmit}>
+            <div>
               <label htmlFor="cf-name">
-                {t.contact.nameLabel} <span className="cf-req">*</span>
+                {t.contact.nameLabel} <span aria-hidden="true">*</span>
               </label>
               <input
                 id="cf-name"
@@ -213,21 +146,7 @@ export default function ContactView({ tracks, t, isRtl }) {
               />
             </div>
 
-            <div className="cf-field">
-              <label htmlFor="cf-email">
-                {t.contact.emailInputLabel} <span className="cf-req">*</span>
-              </label>
-              <input
-                id="cf-email"
-                type="email"
-                required
-                maxLength={200}
-                value={form.email}
-                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-              />
-            </div>
-
-            <div className="cf-field">
+            <div>
               <label htmlFor="cf-subject">{t.contact.subjectLabel}</label>
               <input
                 id="cf-subject"
@@ -238,9 +157,9 @@ export default function ContactView({ tracks, t, isRtl }) {
               />
             </div>
 
-            <div className="cf-field">
+            <div>
               <label htmlFor="cf-message">
-                {t.contact.messageLabel} <span className="cf-req">*</span>
+                {t.contact.messageLabel} <span aria-hidden="true">*</span>
               </label>
               <textarea
                 id="cf-message"
@@ -252,23 +171,17 @@ export default function ContactView({ tracks, t, isRtl }) {
               />
             </div>
 
-            <button
-              type="submit"
-              className="cf-submit-bare"
-              id="cf-submit"
-              disabled={submitting}
-            >
-              {submitting ? t.contact.submittingBtn : t.contact.submitBtn}
-            </button>
+            <button type="submit">{t.contact.submitBtn}</button>
 
             {status && (
-              <div id="cf-status" className={status.type} role="status">
+              <p className="form-status" role="status">
                 {status.text}
-              </div>
+              </p>
             )}
           </form>
         </div>
       </div>
+      <p ref={signatureRef} className="signature" lang="en" dir="ltr" />
     </div>
   );
 }

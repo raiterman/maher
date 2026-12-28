@@ -100,7 +100,7 @@ export default function FloatingAudioControls({
 
           <button
             type="button"
-            className="audio-ctrl-btn"
+            className="audio-ctrl-btn audio-ctrl-btn--mute"
             onClick={onToggleMute}
             aria-label={isMuted ? t.audio.unmute : t.audio.mute}
           >

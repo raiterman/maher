@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { AnimatePresence, motion } from 'framer-motion';
-import CustomCursor from './components/CustomCursor';
 import PenSplash from './components/PenSplash';
 import Navigation from './components/Navigation';
 import LanguagePicker from './components/LanguagePicker';
@@ -11,7 +9,13 @@ import BiographyView from './components/BiographyView';
 import EventsView from './components/EventsView';
 import MediaView from './components/MediaView';
 import ContactView from './components/ContactView';
-import { FALLBACK_TRACKS, MAHER_ZAIN_ITUNES_ID } from './data/maherZainData';
+import { Kashida } from './components/Calligraphy';
+import PenCursor from './components/PenCursor';
+import SilentClip from './components/SilentClip';
+import { changeScene, coverRadius, nuqtaHole } from './transition';
+import { PHRASES } from './data/calligraphy';
+import { LOCAL_PHOTOS, VIDEO_PLACEHOLDERS, videoPageStills, warmImages } from './images';
+import { FALLBACK_TRACKS, MAHER_ZAIN_ITUNES_ID, THEME } from './data/maherZainData';
 import { TRANSLATIONS } from './data/translations';
 
 const HASH_TO_VIEW = {
@@ -31,7 +35,20 @@ const VIEW_TO_HASH = {
   contact: '#contact',
 };
 
-const PAGE_EASE = [0.22, 1, 0.36, 1];
+const LOGO_WIDTH = { desktop: 122, mobile: 104 };
+const LANG_KEY = 'mz-lang';
+
+function getInitialLang() {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    return TRANSLATIONS[saved] ? saved : 'ar';
+  } catch {
+    return 'ar';
+  }
+}
+
+const isTheme = (track) => track?.id === THEME.trackId;
+const THEME_TRACK = FALLBACK_TRACKS.find(isTheme);
 
 function getInitialView() {
   return HASH_TO_VIEW[window.location.hash] || 'home';
@@ -55,17 +72,17 @@ function fetchMaherZainTracksJsonp() {
     window[callbackName] = (data) => {
       cleanup();
       const tracks = (data?.results || [])
-        .filter((item) => item.wrapperType === 'track' && item.trackName)
+        .filter((item) => item.wrapperType === 'track' && item.trackName && item.previewUrl)
         .map((item) => ({
           id: item.trackId,
           title: item.trackName,
           album: item.collectionName || '',
           artwork: item.artworkUrl100
-            ? item.artworkUrl100.replace('100x100bb', '250x250bb')
+            ? item.artworkUrl100.replace('100x100bb.jpg', '400x400bb.webp')
             : '',
           tinyArtwork: item.artworkUrl100 || '',
           backdropArtwork: item.artworkUrl100
-            ? item.artworkUrl100.replace('100x100bb', '800x800bb')
+            ? item.artworkUrl100.replace('100x100bb.jpg', '1000x1000bb.webp')
             : '',
           previewUrl: item.previewUrl || '',
         }));
@@ -83,14 +100,14 @@ function fetchMaherZainTracksJsonp() {
 }
 
 export default function App() {
-  const [lang, setLang] = useState('ar');
+  const [lang, setLang] = useState(getInitialLang);
   const [activeView, setActiveView] = useState(getInitialView);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [splashAssembled, setSplashAssembled] = useState(false);
   const [preloaderDone, setPreloaderDone] = useState(false);
   const [introReady, setIntroReady] = useState(false);
   const [tracks, setTracks] = useState(FALLBACK_TRACKS);
-  const [currentTrack, setCurrentTrack] = useState(null);
+  const [currentTrack, setCurrentTrack] = useState(THEME_TRACK);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -103,37 +120,75 @@ export default function App() {
   const preloaderRef = useRef(null);
   const logoContainerRef = useRef(null);
   const logoRef = useRef(null);
-  const heroVideoRef = useRef(null);
+  const heroFilmRef = useRef(null);
   const menuRef = useRef(null);
 
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
     document.title = t.pageTitle;
+    try {
+      localStorage.setItem(LANG_KEY, lang);
+    } catch {
+      // Private mode: the choice just isn't remembered
+    }
   }, [lang, isRtl, t.pageTitle]);
+
+  const viewRef = useRef(activeView);
+  const introReadyRef = useRef(introReady);
+  useEffect(() => {
+    viewRef.current = activeView;
+    introReadyRef.current = introReady;
+  }, [activeView, introReady]);
+
+  // Inner pages open out of the nuqta under their menu link; going home folds the page back into it.
+  const showView = useCallback((viewId, origin) => {
+    const update = () => {
+      setActiveView(viewId);
+      setMobileOpen(false);
+    };
+    if (!introReadyRef.current) update();
+    else changeScene(viewId === 'home' ? 'close' : 'open', update, { origin });
+  }, []);
 
   useEffect(() => {
     const onHashChange = () => {
-      setActiveView(HASH_TO_VIEW[window.location.hash] || 'home');
+      const viewId = HASH_TO_VIEW[window.location.hash] || 'home';
+      if (viewId === viewRef.current) return;
+      showView(viewId, menuRef.current?.querySelector(`a[href="${VIEW_TO_HASH[viewId]}"]`));
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  }, [showView]);
 
-  const handleNavigate = useCallback((viewId) => {
-    setActiveView(viewId);
-    const nextHash = VIEW_TO_HASH[viewId] || '#';
-    if (window.location.hash !== nextHash) {
-      window.history.pushState(null, '', nextHash);
-    }
-  }, []);
+  const handleToggleMenu = useCallback(
+    (origin) => {
+      changeScene(mobileOpen ? 'close' : 'open', () => setMobileOpen(!mobileOpen), { origin });
+    },
+    [mobileOpen]
+  );
+
+  const handleNavigate = useCallback(
+    (viewId, origin) => {
+      if (viewId === viewRef.current) {
+        if (mobileOpen) handleToggleMenu(origin);
+        return;
+      }
+      showView(viewId, origin);
+      const nextHash = VIEW_TO_HASH[viewId] || '#';
+      if (window.location.hash !== nextHash) {
+        window.history.pushState(null, '', nextHash);
+      }
+    },
+    [showView, handleToggleMenu, mobileOpen]
+  );
 
   useEffect(() => {
     let active = true;
     fetchMaherZainTracksJsonp()
       .then((fetched) => {
         if (active && fetched.length > 0) {
-          setTracks(fetched);
+          setTracks([THEME_TRACK, ...fetched.filter((track) => !isTheme(track))]);
         }
       })
       .catch(() => {});
@@ -142,15 +197,37 @@ export default function App() {
     };
   }, []);
 
+  // The splash is idle time: photos load behind it, video stills right after
   useEffect(() => {
-    const vid = heroVideoRef.current;
-    if (!vid) return;
-    if (activeView === 'home') {
-      vid.play().catch(() => {});
-    } else {
-      vid.pause();
-    }
-  }, [activeView]);
+    warmImages(['/mz-logo-ink.svg', ...LOCAL_PHOTOS], 'high');
+  }, []);
+
+  useEffect(() => {
+    if (!introReady) return;
+    warmImages(VIDEO_PLACEHOLDERS);
+    warmImages(videoPageStills(0));
+  }, [introReady]);
+
+  // Browsers only allow sound after a gesture: if the theme can't start by itself, the first click starts it
+  useEffect(() => {
+    if (!introReady) return undefined;
+    const audio = audioRef.current;
+    const start = () => audio.play().then(() => setIsPlaying(true));
+    const onGesture = (e) => {
+      stopWaiting();
+      const usesPlayer = e.target instanceof Element && e.target.closest('.floating-audio-controls, .tracks, .media-tile');
+      if (!usesPlayer && audio.paused) start().catch(() => {});
+    };
+    const stopWaiting = () => {
+      window.removeEventListener('click', onGesture, true);
+      window.removeEventListener('keydown', onGesture, true);
+    };
+    start().catch(() => {
+      window.addEventListener('click', onGesture, true);
+      window.addEventListener('keydown', onGesture, true);
+    });
+    return stopWaiting;
+  }, [introReady]);
 
   const handleSplashAssembled = useCallback(() => {
     setSplashAssembled(true);
@@ -174,7 +251,18 @@ function getSafeAreaTopPx() {
     const isMobile = window.innerWidth <= 768;
     const safeTop = getSafeAreaTopPx();
     const navAxisY = (isMobile ? 42 : 46) + safeTop;
-    const dockedLogoWidth = isMobile ? 46 : 54;
+    const dockedLogoWidth = isMobile ? LOGO_WIDTH.mobile : LOGO_WIDTH.desktop;
+
+    // The splash opens from the logo as a nuqta: black ground first, gold rim behind it
+    const openSplash = () => {
+      const x = window.innerWidth / 2;
+      const y = window.innerHeight / 2;
+      const frames = [{ clipPath: nuqtaHole(x, y, 0) }, { clipPath: nuqtaHole(x, y, coverRadius(x, y)) }];
+      const timing = { duration: 1000, easing: 'cubic-bezier(0.7, 0, 0.2, 1)', fill: 'both' };
+      const rim = preloaderRef.current;
+      rim?.firstElementChild.animate(frames, timing);
+      rim?.animate(frames, { ...timing, delay: 150 });
+    };
 
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({
@@ -188,31 +276,28 @@ function getSafeAreaTopPx() {
       });
 
       tl.set(logoRef.current, { opacity: 1, scale: 1 })
-        .to(preloaderRef.current, {
-          opacity: 0,
-          duration: 0.5,
-          ease: 'power2.out',
-        })
+        .to('.splash-bismillah', { opacity: 0, duration: 0.35, ease: 'power1.out' })
+        .call(openSplash)
         .to(
           logoContainerRef.current,
           {
             top: `${navAxisY}px`,
-            duration: 0.85,
+            duration: 1.05,
             ease: 'expo.inOut',
           },
-          '-=0.38'
+          '+=0.1'
         )
         .to(
           logoRef.current,
           {
             width: `${dockedLogoWidth}px`,
-            duration: 0.85,
+            duration: 1.05,
             ease: 'expo.inOut',
           },
           '<'
         )
         .to(
-          heroVideoRef.current,
+          heroFilmRef.current,
           {
             opacity: 0.86,
             scale: 1,
@@ -244,7 +329,7 @@ function getSafeAreaTopPx() {
         logoContainerRef.current.style.top = 'var(--nav-axis-y)';
       }
       if (logoRef.current) {
-        logoRef.current.style.width = isMobile ? '46px' : '54px';
+        logoRef.current.style.width = `${isMobile ? LOGO_WIDTH.mobile : LOGO_WIDTH.desktop}px`;
       }
     };
     onResize();
@@ -278,7 +363,8 @@ function getSafeAreaTopPx() {
           .then(() => setIsPlaying(true))
           .catch(() => setIsPlaying(false));
       } else {
-        setIsPlaying(true);
+        audio.pause();
+        setIsPlaying(false);
       }
     },
     [currentTrack, isPlaying, isMuted]
@@ -292,8 +378,6 @@ function getSafeAreaTopPx() {
       setIsPlaying(false);
     } else if (currentTrack.previewUrl) {
       audio.play().then(() => setIsPlaying(true)).catch(() => {});
-    } else {
-      setIsPlaying(true);
     }
   }, [currentTrack, isPlaying]);
 
@@ -335,15 +419,18 @@ function getSafeAreaTopPx() {
     setCurrentTrack(null);
   }, []);
 
-  const showMusicBackdrop = Boolean(currentTrack && isPlaying);
+  const tone = activeView === 'events' && !mobileOpen ? 'light' : 'dark';
+  // The theme's backdrop is its own film
+  const showMusicBackdrop = Boolean(currentTrack && isPlaying && !isTheme(currentTrack));
 
   return (
-    <section className="hero" dir="ltr">
-      <CustomCursor />
-
+    <section className="hero" dir="ltr" data-tone={tone}>
       <audio
         ref={audioRef}
+        src={THEME_TRACK.previewUrl}
         preload="none"
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime || 0)}
         onLoadedMetadata={(e) => {
           const d = e.currentTarget.duration;
@@ -355,19 +442,20 @@ function getSafeAreaTopPx() {
         }}
       />
 
-      {/* Fullscreen Responsive HD Hero Video Backdrop */}
-      <video
-        ref={heroVideoRef}
-        className={`hero-video-el${showMusicBackdrop ? ' is-dimmed' : ''}`}
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="auto"
-        poster="/assets/hero-poster.jpg?v=mz3"
-      >
-        <source src="/assets/hero-video.mp4?v=mz3" type="video/mp4" />
-      </video>
+      {/* Banner: the official Qalbi Fil Madinah clip, silent, over a still from it */}
+      <div ref={heroFilmRef} className="hero-film" aria-hidden="true">
+        <img src={THEME.still} alt="" className="hero-film-glow" draggable="false" />
+        <div className="hero-film-frame">
+          <img src={THEME.still} alt="" draggable="false" />
+          <SilentClip
+            id={THEME.videoId}
+            title="Qalbi Fil Madinah"
+            start={THEME.videoStart}
+            playing={activeView === 'home' && !showMusicBackdrop}
+            className="hero-film-clip"
+          />
+        </div>
+      </div>
 
       {/* Smooth Full-Bleed Track Cover Backdrop When Playing */}
       <div className={`video-backdrop${showMusicBackdrop ? ' is-active' : ''}`} aria-hidden="true">
@@ -391,6 +479,11 @@ function getSafeAreaTopPx() {
       {/* Seamless SVG Ink-Mask Splash Screen */}
       {!preloaderDone && (
         <div className="cinematic-preloader" ref={preloaderRef} aria-hidden="true">
+          <div className="splash-ground">
+            <span className="splash-bismillah" lang="ar" dir="rtl">
+              ﷽
+            </span>
+          </div>
           {!splashAssembled && <PenSplash onWritten={handleSplashAssembled} />}
         </div>
       )}
@@ -399,22 +492,22 @@ function getSafeAreaTopPx() {
       <div ref={logoContainerRef} className={`logo-container${mobileOpen ? ' is-above-menu' : ''}`}>
         <img
           ref={logoRef}
-          src="/mz-logo.svg"
+          src={tone === 'light' ? '/mz-logo-ink.svg' : '/mz-logo.svg'}
           alt="Maher Zain"
           className={`logo${preloaderDone ? ' docked' : ''}`}
           onClick={() => {
             if (!preloaderDone) return;
-            setMobileOpen(false);
-            handleNavigate('home');
+            handleNavigate('home', logoRef.current);
           }}
           draggable="false"
         />
       </div>
 
-      {/* Minimal Floating Circular Ragdoll Language Picker (Top-Right) */}
+      {/* Language Picker (Top-Right) */}
       <LanguagePicker
         lang={lang}
         onChangeLang={setLang}
+        title={t.language}
         visible={introReady && !mobileOpen}
       />
 
@@ -424,75 +517,62 @@ function getSafeAreaTopPx() {
           activeView={activeView}
           onNavigate={handleNavigate}
           mobileOpen={mobileOpen}
-          setMobileOpen={setMobileOpen}
+          onToggleMenu={handleToggleMenu}
           menuRef={menuRef}
           introReady={introReady}
           t={t}
         />
 
-        {/* Framer Motion Page Transitions */}
-        <AnimatePresence mode="wait">
+        {/* Pages; changeScene() animates between them */}
           {activeView === 'home' ? (
-            <motion.div
-              key="view-home"
-              className="view-stage"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.36, ease: PAGE_EASE }}
-            >
-              <AnimatePresence>
-                {currentTrack && (
-                  <motion.div
-                    key="audio-controls"
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 8 }}
-                    transition={{ duration: 0.32, ease: PAGE_EASE }}
-                  >
-                    <FloatingAudioControls
-                      track={currentTrack}
-                      isPlaying={isPlaying}
-                      isMuted={isMuted}
-                      currentTime={currentTime}
-                      duration={duration}
-                      onTogglePlay={handleTogglePlay}
-                      onToggleMute={handleToggleMute}
-                      onPrev={() => handleStepTrack(-1)}
-                      onNext={() => handleStepTrack(1)}
-                      onSeek={handleSeek}
-                      onClose={handleClosePlayer}
-                      t={t}
-                    />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              <MusicShowcase
-                tracks={tracks}
-                currentTrack={currentTrack}
-                isPlaying={isPlaying}
-                onSelectTrack={handleSelectTrack}
-                introReady={introReady}
-              />
-            </motion.div>
+            <div key="home" className="view-stage">
+              {introReady && (
+                <div className="home" dir={isRtl ? 'rtl' : 'ltr'}>
+                  <Kashida name="home" />
+                  {currentTrack && <h1 className="visually-hidden">{lang === 'ar' ? 'ماهر زين' : 'Maher Zain'}</h1>}
+                  <div className="home-row">
+                    {currentTrack ? (
+                      <FloatingAudioControls
+                        track={currentTrack}
+                        isPlaying={isPlaying}
+                        isMuted={isMuted}
+                        currentTime={currentTime}
+                        duration={duration}
+                        onTogglePlay={handleTogglePlay}
+                        onToggleMute={handleToggleMute}
+                        onPrev={() => handleStepTrack(-1)}
+                        onNext={() => handleStepTrack(1)}
+                        onSeek={handleSeek}
+                        onClose={handleClosePlayer}
+                        t={t}
+                      />
+                    ) : (
+                      <>
+                        <h1 className={lang === 'ar' ? 'visually-hidden' : ''}>{lang === 'ar' ? 'ماهر زين' : 'Maher Zain'}</h1>
+                        <p>{PHRASES.home.note[lang]}</p>
+                      </>
+                    )}
+                  </div>
+                  <MusicShowcase
+                    tracks={tracks}
+                    currentTrack={currentTrack}
+                    isPlaying={isPlaying}
+                    onSelectTrack={handleSelectTrack}
+                  />
+                </div>
+              )}
+            </div>
           ) : (
-            <motion.div
-              key={`view-${activeView}`}
-              className="view-stage"
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.42, ease: PAGE_EASE }}
-            >
-              {activeView === 'bio' && <BiographyView t={t} isRtl={isRtl} />}
-              {activeView === 'events' && <EventsView t={t} isRtl={isRtl} />}
+            <div key={activeView} className="view-stage">
+              {activeView === 'bio' && <BiographyView t={t} isRtl={isRtl} lang={lang} />}
+              {activeView === 'events' && <EventsView t={t} isRtl={isRtl} lang={lang} />}
               {activeView === 'media' && <MediaView t={t} isRtl={isRtl} />}
-              {activeView === 'contact' && <ContactView tracks={tracks} t={t} isRtl={isRtl} />}
-            </motion.div>
+              {activeView === 'contact' && <ContactView t={t} isRtl={isRtl} />}
+            </div>
           )}
-        </AnimatePresence>
       </div>
+
+      <PenCursor />
     </section>
   );
 }

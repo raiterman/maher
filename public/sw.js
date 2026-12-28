@@ -1,13 +1,14 @@
-const CACHE_NAME = 'mz-pwa-v1';
+const CACHE_NAME = 'mz-pwa-v6';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
   '/mz-logo.svg',
+  '/mz-logo-ink.svg',
+  '/favicon.svg',
   '/icons/apple-touch-icon.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
-  '/assets/hero-poster.jpg',
 ];
 
 self.addEventListener('install', (event) => {

@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export default function LazyGhostImage({
   src,
   fallbackSrc,
+  placeholder,
   alt = '',
   className = '',
   imgClassName = '',
   eager = false,
-  rootMargin = '160px',
+  rootMargin = '900px',
   style,
   draggable = false,
 }) {
@@ -47,7 +48,7 @@ export default function LazyGhostImage({
   }, [shouldLoad, rootMargin]);
 
   // Immediately reveal if browser already has the image cached
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!shouldLoad) return;
     const img = imgRef.current;
     if (img && img.complete && img.naturalWidth > 0) {
@@ -65,13 +66,16 @@ export default function LazyGhostImage({
 
   return (
     <span ref={wrapRef} className={`lazy-ghost-wrap ${className}`} style={style}>
-      {!loaded && <span className="lazy-ghost-skeleton" aria-hidden="true" />}
+      {!loaded && !placeholder && <span className="lazy-ghost-skeleton" aria-hidden="true" />}
+      {placeholder && shouldLoad && (
+        <img src={placeholder} alt="" className="lazy-ghost-placeholder" draggable="false" />
+      )}
       {shouldLoad && currentSrc && (
         <img
           ref={imgRef}
           src={currentSrc}
           alt={alt}
-          loading={eager ? 'eager' : 'lazy'}
+          fetchPriority={eager ? 'high' : 'auto'}
           decoding="async"
           draggable={draggable}
           className={`lazy-ghost-img${loaded ? ' is-loaded' : ''} ${imgClassName}`}

@@ -1,60 +1,61 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { MEDIA_PHOTOS, MEDIA_VIDEOS } from '../data/maherZainData';
 import LazyGhostImage from './LazyGhostImage';
+import { changeScene } from '../transition';
+import { MEDIA_PAGE_SIZE, VIDEO_PLACEHOLDERS, videoPageStills, videoStill, warmImages } from '../images';
+import SilentClip from './SilentClip';
+import { Kashida } from './Calligraphy';
 
-const DESKTOP_PAGE_SIZE = 6;
 const EASE = [0.22, 1, 0.36, 1];
 
+const HOVER_DELAY = 450;
+const canHover = () => window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches;
+
 function MediaSlide({ item, isVideo, onOpen }) {
-  const thumbSrc = isVideo
-    ? `https://i.ytimg.com/vi/${item.id}/mqdefault.jpg`
-    : item.thumb || item.src;
-  const fallbackSrc = isVideo ? item.thumbnail : item.src;
+  const [previewing, setPreviewing] = useState(false);
+  const timer = useRef(null);
+
+  const startPreview = () => {
+    if (!isVideo || !canHover()) return;
+    timer.current = setTimeout(() => setPreviewing(true), HOVER_DELAY);
+  };
+  const stopPreview = () => {
+    clearTimeout(timer.current);
+    setPreviewing(false);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   return (
     <div
-      className={`media-grid-card${isVideo ? ' media-grid-card--video' : ' media-grid-card--photo'}`}
+      className={`media-tile${isVideo ? ' media-tile--video' : ''}`}
       role="button"
       tabIndex={0}
-      onClick={() => onOpen(item)}
+      onClick={(e) => {
+        stopPreview();
+        onOpen({ x: e.clientX, y: e.clientY });
+      }}
+      onMouseEnter={startPreview}
+      onMouseLeave={stopPreview}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onOpen(item);
+          onOpen(e.currentTarget);
         }
       }}
       aria-label={item.title}
+      data-cursor={isVideo ? 'play' : 'view'}
     >
-      <LazyGhostImage
-        src={thumbSrc}
-        fallbackSrc={fallbackSrc}
-        alt={item.title}
-        rootMargin="180px"
-      />
-
-      {isVideo && (
-        <div className="video-play-indicator" aria-hidden="true">
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="#ffffff"
-            stroke="#ffffff"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            style={{ transform: 'translateX(1px)' }}
-          >
-            <polygon points="6 4 20 12 6 20 6 4" />
-          </svg>
-        </div>
-      )}
-
-      <div className="slide-overlay">
-        <span>{item.title}</span>
+      <div className="media-frame">
+        <LazyGhostImage
+          {...(isVideo ? videoStill(item.id) : { src: item.src })}
+          alt={item.title}
+        />
+        {previewing && <SilentClip id={item.id} title={item.title} className="media-preview" />}
       </div>
+
+      {isVideo && <span className="media-caption">{item.title}</span>}
     </div>
   );
 }
@@ -82,6 +83,15 @@ export default function MediaView({ t, isRtl }) {
     setLightboxIdx(null);
   }, [activeTab]);
 
+  const lightboxOrigin = useRef(null);
+  const openLightbox = (idx, origin) => {
+    lightboxOrigin.current = origin;
+    changeScene('open', () => setLightboxIdx(idx), { origin });
+  };
+  const closeLightbox = useCallback(() => {
+    changeScene('close', () => setLightboxIdx(null), { origin: lightboxOrigin.current });
+  }, []);
+
   const stepLightbox = useCallback(
     (delta) => {
       setLightboxIdx((prev) =>
@@ -94,36 +104,43 @@ export default function MediaView({ t, isRtl }) {
   useEffect(() => {
     if (lightboxIdx === null) return;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setLightboxIdx(null);
+      if (e.key === 'Escape') closeLightbox();
       if (e.key === 'ArrowRight') stepLightbox(1);
       if (e.key === 'ArrowLeft') stepLightbox(-1);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [lightboxIdx, stepLightbox]);
+  }, [lightboxIdx, stepLightbox, closeLightbox]);
 
-  const totalPages = Math.max(1, Math.ceil(items.length / DESKTOP_PAGE_SIZE));
+  // Fetch this page of stills, then the next, before anyone asks for them
+  useEffect(() => {
+    warmImages(VIDEO_PLACEHOLDERS);
+    warmImages([...videoPageStills(isVideo ? page : 0), ...videoPageStills(isVideo ? page + 1 : 1)]);
+  }, [isVideo, page]);
+
+  const totalPages = Math.max(1, Math.ceil(items.length / MEDIA_PAGE_SIZE));
   const visibleItems = isMobile
     ? items
-    : items.slice(page * DESKTOP_PAGE_SIZE, page * DESKTOP_PAGE_SIZE + DESKTOP_PAGE_SIZE);
+    : items.slice(page * MEDIA_PAGE_SIZE, page * MEDIA_PAGE_SIZE + MEDIA_PAGE_SIZE);
 
   return (
     <div
-      className="media-view"
+      className="page page--media"
       role="region"
       aria-label={t.media.heading}
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      <div className="media-page-wrapper">
-        <div className="media-top-bar">
-          <div className="media-title-group">
-            <h1>{t.media.heading}</h1>
-            <div className="media-tabs-container" role="tablist" aria-label={t.media.heading}>
+      <div className="media-body">
+        <Kashida name="media" />
+        <div className="media-bar">
+          <div className="media-bar-start">
+            <h1 className="page-title">{t.media.heading}</h1>
+            <div className="media-tabs" role="tablist" aria-label={t.media.heading}>
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'photo'}
-                className={`media-tab-btn${activeTab === 'photo' ? ' active' : ''}`}
+                className={activeTab === 'photo' ? 'has-nuqta' : ''}
                 onClick={() => setActiveTab('photo')}
               >
                 {t.media.photoTab}
@@ -132,7 +149,7 @@ export default function MediaView({ t, isRtl }) {
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'video'}
-                className={`media-tab-btn${activeTab === 'video' ? ' active' : ''}`}
+                className={activeTab === 'video' ? 'has-nuqta' : ''}
                 onClick={() => setActiveTab('video')}
               >
                 {t.media.videoTab}
@@ -168,12 +185,10 @@ export default function MediaView({ t, isRtl }) {
         <AnimatePresence mode="wait">
           <motion.div
             key={`${activeTab}-${page}`}
-            className="media-framed-grid"
+            className="media-grid"
             dir="ltr"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.3, ease: EASE }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: EASE }}
           >
             {visibleItems.map((item) => {
               const globalIdx = items.findIndex((x) => x.id === item.id);
@@ -182,7 +197,7 @@ export default function MediaView({ t, isRtl }) {
                   key={`${activeTab}-${item.id}`}
                   item={item}
                   isVideo={isVideo}
-                  onOpen={() => setLightboxIdx(globalIdx >= 0 ? globalIdx : 0)}
+                  onOpen={(origin) => openLightbox(Math.max(globalIdx, 0), origin)}
                 />
               );
             })}
@@ -191,29 +206,18 @@ export default function MediaView({ t, isRtl }) {
       </div>
 
       {/* Minimalist Monochrome Cinema Lightbox & Video Player */}
-      <AnimatePresence>
         {lightboxItem && (
-          <motion.div
+          <div
             className="lightbox-overlay"
             role="dialog"
             aria-modal="true"
             aria-label={lightboxItem.title}
             dir="ltr"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.24, ease: EASE }}
             onClick={(e) => {
-              if (e.target === e.currentTarget) setLightboxIdx(null);
+              if (e.target === e.currentTarget) closeLightbox();
             }}
           >
-            <motion.div
-              className="lightbox-shell"
-              initial={{ opacity: 0, scale: 0.97, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.98, y: 6 }}
-              transition={{ duration: 0.28, ease: EASE }}
-            >
+            <div className="lightbox-shell">
               <div className="lightbox-header">
                 <div className="lightbox-meta">
                   <span className="lightbox-index">
@@ -242,7 +246,7 @@ export default function MediaView({ t, isRtl }) {
                   <button
                     type="button"
                     className="lightbox-icon-btn lightbox-icon-btn--close"
-                    onClick={() => setLightboxIdx(null)}
+                    onClick={closeLightbox}
                     aria-label="Close"
                   >
                     <X size={15} strokeWidth={1.6} />
@@ -280,10 +284,9 @@ export default function MediaView({ t, isRtl }) {
                   )}
                 </motion.div>
               </AnimatePresence>
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
         )}
-      </AnimatePresence>
     </div>
   );
 }

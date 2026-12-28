@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import LazyGhostImage from './LazyGhostImage';
+import { warmImages } from '../images';
 
 const INITIAL_BATCH = 24;
 const LOAD_STEP = 20;
@@ -9,7 +10,6 @@ export default function MusicShowcase({
   currentTrack,
   isPlaying,
   onSelectTrack,
-  introReady,
 }) {
   const containerRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -84,42 +84,37 @@ export default function MusicShowcase({
   return (
     <div
       ref={containerRef}
-      className={`music-showcase${isDragging ? ' is-dragging' : ''}`}
+      className={`tracks${isDragging ? ' is-dragging' : ''}`}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={endDrag}
       onMouseLeave={endDrag}
+      dir="ltr"
       role="list"
       aria-label="Maher Zain Tracks"
     >
       {visibleTracks.map((track, idx) => {
         const active = currentTrack?.id === track.id && isPlaying;
-        const delayMs = introReady && idx < 10 ? idx * 30 : 0;
 
         return (
           <div
             key={track.id}
             role="listitem"
-            className={`music-box${introReady ? ' is-revealed' : ''}${active ? ' is-playing' : ''}`}
-            style={{ transitionDelay: delayMs ? `${delayMs}ms` : '0ms' }}
+            className={`track${active ? ' is-playing' : ''}`}
           >
-            <span className="music-number">{idx + 1}</span>
-            <LazyGhostImage
-              src={track.artwork}
-              alt={track.title}
-              eager={idx < 8}
-              rootMargin="220px"
-            />
             <button
               type="button"
-              className="music-play"
+              data-cursor={active ? 'pause' : 'play'}
               aria-label={active ? `Pause ${track.title}` : `Play ${track.title}`}
+              onPointerEnter={() => warmImages([track.backdropArtwork], 'high')}
               onClick={() => {
                 if (dragState.current.moved) return;
                 onSelectTrack(track);
               }}
-            />
-            <span className="music-title">{track.title}</span>
+            >
+              <LazyGhostImage src={track.artwork} alt="" placeholder={track.tinyArtwork} eager={idx < 12} />
+            </button>
+            <span>{track.title}</span>
           </div>
         );
       })}
